@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>待辦清單 To-Do — 單檔版</title>
+  <style>
+    /* ========== 基礎與主題 ========== */
+    :root{
+      --bg: #f7f7fb;
+      --card: #ffffff;
+      --text: #222;
+      --muted:#6b7280;
+      --primary:#4f46e5;
+      --primary-weak:#eef2ff;
+      --border:#e5e7eb;
+      --ok:#16a34a;
+      --danger:#ef4444;
+      --shadow: 0 10px 24px rgba(0,0,0,.06);
+      --radius: 16px;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#0b0c10;
+        --card:#111318;
+        --text:#f3f4f6;
+        --muted:#9aa0a6;
+        --primary:#8b7dff;
+        --primary-weak:#191a22;
+        --border:#23252e;
+        --shadow: 0 10px 24px rgba(0,0,0,.4);
+      }
+    }
+    [data-theme="light"]{
+      --bg: #f7f7fb; --card:#ffffff; --text:#222; --muted:#6b7280; --primary:#4f46e5; --primary-weak:#eef2ff; --border:#e5e7eb; --shadow:0 10px 24px rgba(0,0,0,.06);
+    }
+    [data-theme="dark"]{
+      --bg:#0b0c10; --card:#111318; --text:#f3f4f6; --muted:#9aa0a6; --primary:#8b7dff; --primary-weak:#191a22; --border:#23252e; --shadow:0 10px 24px rgba(0,0,0,.4);
+    }
+
+    *{box-sizing: border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font: 16px/1.6 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "Helvetica Neue", Arial;
+      display:grid; place-items:center; padding:32px 16px;
+    }
+    .app{
+      width:100%; max-width:720px; background:var(--card); border:1px solid var(--border);
+      border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;
+    }
+    .topbar{
+      display:flex; align-items:center; gap:12px; padding:20px 24px; border-bottom:1px solid var(--border);
+      background:linear-gradient(180deg, var(--primary-weak), transparent);
+    }
+    .logo{font-weight:800; letter-spacing:.5px}
+    .topbar h1{
+      margin:0; font-size:18px; font-weight:800;
+      display:flex; align-items:center; gap:8px;
+    }
+    .spacer{flex:1}
+    .btn, button{
+      appearance:none; border:1px solid var(--border); background:var(--card); color:var(--text);
+      padding:10px 14px; border-radius:12px; cursor:pointer; transition:.15s transform, .15s background, .15s border, .15s color;
+      font-weight:600;
+    }
+    .btn:hover{transform:translateY(-1px)}
+    .btn.primary{background:var(--primary); color:white; border-color:transparent}
+    .btn.ghost{background:transparent}
+    .btn.danger{border-color:transparent; background:var(--danger); color:white}
+    .seg{
+      display:inline-grid; grid-auto-flow:column; gap:6px; background:var(--primary-weak); padding:6px; border-radius:12px; border:1px solid var(--border)
+    }
+    .seg button{
+      background:transparent; border:none; padding:8px 12px; border-radius:8px; color:var(--muted); font-weight:700
+    }
+    .seg button.active{background:var(--card); color:var(--text); border:1px solid var(--border)}
+
+    /* ========== 輸入列 ========== */
+    .composer{display:flex; gap:10px; padding:20px 24px; border-bottom:1px solid var(--border)}
+    .composer input[type="text"]{
+      flex:1; padding:12px 14px; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--text);
+      outline:none;
+    }
+    .composer input[type="text"]::placeholder{color:var(--muted)}
+    .composer input[type="date"]{
+      padding:10px; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--text)
+    }
+
+    /* ========== 清單 ========== */
+    .list{list-style:none; margin:0; padding:8px 0; max-height:min(60vh,560px); overflow:auto}
+    .item{
+      display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; padding:10px 16px; margin:8px 16px;
+      border:1px solid var(--border); border-radius:14px; background:var(--card);
+    }
+    .handle{cursor:grab; user-select:none; color:var(--muted); font-size:18px; padding:4px 6px}
+    .item.dragging{opacity:.5}
+    .item.dragover{outline:2px dashed var(--primary)}
+    .left{display:flex; align-items:center; gap:10px}
+    .left input[type="checkbox"]{width:18px; height:18px; accent-color:var(--ok)}
+    .title{
+      font-weight:600; line-height:1.4; word-break:break-word;
+    }
+    .title.done{color:var(--muted); text-decoration:line-through}
+    .meta{font-size:12px; color:var(--muted)}
+    .actions{display:flex; gap:6px}
+    .iconbtn{
+      border:none; background:transparent; padding:8px; border-radius:8px; cursor:pointer; color:var(--muted);
+    }
+    .iconbtn:hover{background:var(--primary-weak); color:var(--primary)}
+    .empty{
+      padding:32px; text-align:center; color:var(--muted)
+    }
+
+    /* ========== 頁尾 ========== */
+    .footer{
+      display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+      padding:16px 24px; border-top:1px solid var(--border); background:linear-gradient(0deg, var(--primary-weak), transparent);
+    }
+    .count{color:var(--muted); font-weight:700}
+    .kbd{font:12px/1 ui-monospace,SFMono-Regular,Menlo,monospace; border:1px solid var(--border); padding:2px 6px; border-radius:6px; background:var(--card); color:var(--muted)}
+    .hint{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="app" id="app" role="application" aria-label="待辦清單應用">
+    <!-- ====== 頂部列：標題／篩選／主題切換 ====== -->
+    <div class="topbar">
+      <div class="logo">📝</div>
+      <h1>待辦清單 To-Do</h1>
+      <div class="spacer"></div>
+
+      <!-- 篩選 Segmented Control -->
+      <div class="seg" role="tablist" aria-label="篩選">
+        <button class="active" data-filter="all" aria-selected="true" role="tab">全部</button>
+        <button data-filter="active" role="tab">進行中</button>
+        <button data-filter="completed" role="tab">已完成</button>
+      </div>
+
+      <!-- 主題切換 -->
+      <button class="btn ghost" id="themeToggle" aria-label="切換主題" title="切換主題">🌓</button>
+    </div>
+
+    <!-- ====== 輸入列：新增待辦 ====== -->
+    <form class="composer" id="composer" autocomplete="off" aria-label="新增待辦">
+      <input id="todoInput" type="text" placeholder="輸入待辦事項，按 Enter 新增…" aria-label="待辦內容" required />
+      <input id="dateInput" type="date" aria-label="到期日（可選）" />
+      <button class="btn primary" type="submit">＋ 新增</button>
+    </form>
+
+    <!-- ====== 清單 ====== -->
+    <ul class="list" id="list" role="list" aria-label="待辦清單">
+      <!-- 由 JS 動態渲染 -->
+    </ul>
+
+    <!-- ====== 頁尾工具 ====== -->
+    <div class="footer">
+      <div class="count" id="count"></div>
+      <div class="hint">
+        小撇步：<span class="kbd">Enter</span> 新增、<span class="kbd">雙擊文字</span> 編輯、<span class="kbd">⠿</span> 拖曳排序
+      </div>
+      <div style="display:flex; gap:8px">
+        <button id="clearCompleted" class="btn">清除已完成</button>
+        <button id="resetDemo" class="btn ghost" title="加入示範資料">載入示範</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===========================
+    // 待辦清單 — 單檔純前端版本
+    // 功能：新增/編輯/刪除/完成/篩選/拖曳排序/LocalStorage 持久化
+    // ===========================
+
+    // --- 1) 狀態與常數
+    const STORAGE_KEY = 'todo-list-v1';
+    /** @type {{id:string,title:string,done:boolean,due?:string}[]} */
+    let tasks = [];
+    let currentFilter = 'all'; // 'all' | 'active' | 'completed'
+    let dragId = null;
+
+    // 快速抓取元素
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+    const elList = $('#list');
+    const elCount = $('#count');
+    const elComposer = $('#composer');
+    const elInput = $('#todoInput');
+    const elDate = $('#dateInput');
+    const elThemeToggle = $('#themeToggle');
+    const elClearCompleted = $('#clearCompleted');
+    const elResetDemo = $('#resetDemo');
+
+    // --- 2) 初始化：讀取 LocalStorage、綁定事件、渲染
+    init();
+    function init(){
+      load();
+      bindEvents();
+      render();
+      initTheme();
+    }
+
+    // --- 3) LocalStorage 讀寫
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        tasks = raw ? JSON.parse(raw) : [];
+      }catch(e){
+        console.warn('讀取 LocalStorage 失敗', e);
+        tasks = [];
+      }
+    }
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    // --- 4) 事件綁定
+    function bindEvents(){
+      // 新增待辦
+      elComposer.addEventListener('submit', (e)=>{
+        e.preventDefault();
+        const title = elInput.value.trim();
+        const due = elDate.value || undefined;
+        if(!title) return;
+        tasks.unshift({ id: crypto.randomUUID(), title, done:false, due });
+        elInput.value = ''; elDate.value = '';
+        save(); render();
+      });
+
+      // 篩選按鈕
+      $$('.seg button').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          $$('.seg button').forEach(b=>{ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+          btn.classList.add('active'); btn.setAttribute('aria-selected','true');
+          currentFilter = btn.dataset.filter;
+          render();
+        });
+      });
+
+      // 清除已完成
+      elClearCompleted.addEventListener('click', ()=>{
+        tasks = tasks.filter(t=>!t.done);
+        save(); render();
+      });
+
+      // 載入示範資料
+      elResetDemo.addEventListener('click', ()=>{
+        if(!confirm('載入示範資料會覆蓋現有清單，確定要繼續嗎？')) return;
+        const today = new Date().toISOString().slice(0,10);
+        tasks = [
+          {id:crypto.randomUUID(), title:'試試看雙擊文字即可編輯 ✏️', done:false, due: today},
+          {id:crypto.randomUUID(), title:'勾選任務表示完成 ✅', done:true},
+          {id:crypto.randomUUID(), title:'按住 ⠿ 把手拖曳改順序 ↕️', done:false},
+        ];
+        save(); render();
+      });
+
+      // 主題切換
+      elThemeToggle.addEventListener('click', toggleTheme);
+    }
+
+    // --- 5) 渲染清單（依篩選）
+    function render(){
+      const filtered = tasks.filter(t=>{
+        if(currentFilter==='active') return !t.done;
+        if(currentFilter==='completed') return t.done;
+        return true;
+      });
+      elList.innerHTML = '';
+
+      if(filtered.length===0){
+        elList.innerHTML = `<div class="empty" role="status">目前沒有符合條件的待辦～✨</div>`;
+      }else{
+        for(const t of filtered){
+          elList.appendChild(renderItem(t));
+        }
+      }
+
+      // 更新統計
+      const left = tasks.filter(t=>!t.done).length;
+      elCount.textContent = `剩餘 ${left} 項未完成`;
+
+      // 綁定拖曳容器事件（委派）
+      elList.addEventListener('dragover', onDragOver);
+      elList.addEventListener('drop', onDrop);
+    }
+
+    // --- 6) 渲染單筆項目
+    function renderItem(task){
+      const li = document.createElement('li');
+      li.className = 'item';
+      li.setAttribute('role','listitem');
+      li.dataset.id = task.id;
+      li.draggable = true;
+
+      // 拖曳行為
+      li.addEventListener('dragstart', ()=>{ li.classList.add('dragging'); dragId = task.id; });
+      li.addEventListener('dragend', ()=>{ li.classList.remove('dragging'); dragId = null; });
+
+      // 把手
+      const handle = document.createElement('div');
+      handle.className = 'handle';
+      handle.title = '拖曳排序';
+      handle.setAttribute('aria-label','拖曳排序');
+      handle.textContent = '⠿';
+
+      // 左側：勾選 + 標題
+      const left = document.createElement('div');
+      left.className = 'left';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = task.done;
+      cb.addEventListener('change', ()=>{
+        task.done = cb.checked; save(); render();
+      });
+
+      const title = document.createElement('div');
+      title.className = 'title' + (task.done ? ' done':'');
+      title.textContent = task.title;
+      title.title = '雙擊可編輯';
+      title.addEventListener('dblclick', ()=> startEditing(title, task));
+
+      left.append(handle, cb, title);
+
+      // 中段：到期日（顯示用）
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = task.due ? `到期：${task.due}` : '';
+
+      // 右側：動作
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const editBtn = iconButton('✏️','編輯', ()=> startEditing(title, task));
+      const delBtn  = iconButton('🗑️','刪除', ()=>{
+        if(confirm('要刪除這筆待辦嗎？')){
+          tasks = tasks.filter(x=>x.id!==task.id); save(); render();
+        }
+      });
+      actions.append(editBtn, delBtn);
+
+      // 佈局：把 meta 放到標題下方（以 grid 自動換行）
+      const right = document.createElement('div');
+      right.style.display='grid';
+      right.style.justifyItems='end';
+      right.append(meta, actions);
+
+      li.append(left, right);
+      return li;
+    }
+
+    // --- 7) 建立圖示按鈕（可換 SVG）
+    function iconButton(text, title, onClick){
+      const b = document.createElement('button');
+      b.className = 'iconbtn';
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.textContent = text;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    // --- 8) 內聯編輯（雙擊或按 ✏️）
+    function startEditing(titleEl, task){
+      // 以 input 取代文字，支援 Enter 儲存 / Esc 取消 / 失焦儲存
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = task.title;
+      input.style.width = '100%';
+      input.style.padding = '6px 8px';
+      input.style.border = '1px solid var(--border)';
+      input.style.borderRadius = '8px';
+      input.addEventListener('keydown', (e)=>{
+        if(e.key==='Enter'){ commit(); }
+        else if(e.key==='Escape'){ cancel(); }
+      });
+      input.addEventListener('blur', commit);
+
+      titleEl.replaceWith(input);
+      input.focus();
+      input.select();
+
+      function commit(){
+        const val = input.value.trim();
+        task.title = val || task.title; // 空字串則維持原值
+        save(); render();
+      }
+      function cancel(){
+        render();
+      }
+    }
+
+    // --- 9) 拖曳排序邏輯（以 data-id 決定新順序）
+    function onDragOver(e){
+      e.preventDefault();
+      const afterEl = getDragAfterElement(elList, e.clientY);
+      const dragging = elList.querySelector('.dragging');
+      if(!dragging) return;
+      if(afterEl == null){
+        elList.appendChild(dragging);
+      }else{
+        elList.insertBefore(dragging, afterEl);
+      }
+    }
+    function onDrop(e){
+      e.preventDefault();
+      const orderedIds = $$('.item', elList).map(li=>li.dataset.id);
+      // 依照畫面順序重排 tasks
+      tasks.sort((a,b)=> orderedIds.indexOf(a.id) - orderedIds.indexOf(b.id));
+      save(); render();
+    }
+    function getDragAfterElement(container, y){
+      const els = [...container.querySelectorAll('.item:not(.dragging)')];
+      return els.reduce((closest, child)=>{
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if(offset < 0 && offset > closest.offset){
+          return { offset, element: child };
+        }else{
+          return closest;
+        }
+      }, { offset: Number.NEGATIVE_INFINITY }).element;
+    }
+
+    // --- 10) 主題切換與保存
+    function initTheme(){
+      const saved = localStorage.getItem('theme');
+      if(saved==='light' || saved==='dark'){
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    }
+    function toggleTheme(){
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur==='dark' ? 'light' : (cur==='light' ? null : 'dark');
+      if(next){
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+      }else{
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.removeItem('theme'); // 回到跟隨系統
+      }
+    }
+  </script>
+</body>
+</html>
